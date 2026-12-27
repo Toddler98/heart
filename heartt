@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Кое-что важное</title>
+<meta name="claude:search" content="Страница-сюрприз: заставка в стиле терминала и кнопка «Секретное сообщение», затем признания в любви на разных языках слетаются в бьющееся красное сердце.">
+<style>
+:root{color-scheme:dark;--bg:#000;--red:#ff2d55;--dim:#8a8a8a;--ok:#5dff9b;--text:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#term{position:relative;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 24px;font:15px/1.5 ui-monospace,Menlo,monospace;transition:opacity .6s}
+#term p{margin:6px 0;min-height:1.5em}
+.sys{color:var(--red)}.ok{color:var(--ok)}
+button{margin:24px 0 12px;font:700 15px ui-monospace,Menlo,monospace;color:var(--text);background:#8d0a2a;border:1px solid var(--red);border-radius:6px;padding:14px 24px;visibility:hidden;cursor:pointer}
+small{color:var(--dim);visibility:hidden}
+.ready button{visibility:visible;animation:p 1.4s infinite}
+.ready small{visibility:visible}
+@keyframes p{50%{box-shadow:0 0 28px var(--red);transform:scale(1.03)}}
+@media (prefers-reduced-motion:reduce){.ready button{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="Сердце из слов «я тебя люблю» на разных языках"></canvas>
+<div id="term">
+<p class="sys">[system] initializing heart.PROTOCOL_v2.0...</p>
+<p>[loading] ██████████ 100%</p>
+<p class="ok">[status] READY</p>
+<p>&gt; Секретное сообщение для тебя, открой его</p>
+<button>🔒 Секретное сообщение</button>
+<small>(или просто нажми в любом месте)</small>
+</div>
+<script>
+const words=["Я тебя люблю","I love you","Мен сені сүйемін","Je t’aime","Te amo","Ti amo","Ich liebe dich","사랑해","愛してる","我爱你","Seni seviyorum","Eu te amo","Kocham cię","Ik hou van jou","Jag älskar dig","Aku cinta kamu","Anh yêu em","Σ’ αγαπώ","ฉันรักคุณ","Я тебе кохаю"];
+const c=document.getElementById('c'),g=c.getContext('2d'),term=document.getElementById('term');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lines=[...term.querySelectorAll('p')],texts=lines.map(p=>p.textContent);
+let W,H,d,s,cx,cy,fs,items=[],start=0;
+const clamp=v=>Math.max(0,Math.min(1,v));
+
+async function intro(){
+  lines.forEach(p=>p.textContent='');
+  for(let i=0;i<lines.length;i++){
+    for(const ch of texts[i]){lines[i].textContent+=ch;if(!calm)await new Promise(r=>setTimeout(r,ch==='█'?80:24))}
+    if(!calm)await new Promise(r=>setTimeout(r,250));
+  }
+  term.classList.add('ready');
+}
+
+function build(){
+  W=innerWidth;H=innerHeight;d=devicePixelRatio||1;c.width=W*d;c.height=H*d;
+  s=Math.min(W*.92/34,H*.64/30,19);cx=W/2;cy=H*.44;fs=Math.max(8,s*.8);
+  const pt=t=>[cx+16*Math.sin(t)**3*s,cy-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t)+2.5)*s];
+  const poly=Array.from({length:200},(_,i)=>pt(i/200*2*Math.PI));
+  const inside=(x,y)=>{let r=false;for(let i=0,j=199;i<200;j=i++){const[a,b]=poly[i],[e,f]=poly[j];if((b>y)!==(f>y)&&x<(e-a)*(y-b)/(f-b)+a)r=!r}return r};
+  g.font='600 '+fs+'px system-ui,sans-serif';
+  const boxes=[];let n=0;
+  const free=(x,y,w)=>boxes.every(b=>Math.abs(b.x-x)>(b.w+w)/2+2||Math.abs(b.y-y)>fs*1.15);
+  const add=(x,y,w,t)=>{const o={x,y,w,t,white:boxes.length%8===3};boxes.push(o);n++;return o};
+  const edge=[],fill=[];
+  for(let i=0;i<=300;i++)for(const side of[-1,1]){
+    const[x,y]=pt(Math.PI+side*i/300*Math.PI),t=words[n%words.length],w=g.measureText(t).width;
+    if(free(x,y,w))edge.push(add(x,y,w,t));
+  }
+  for(let y=cy-14*s;y<cy+15*s;y+=fs*1.25)for(let x=cx-16*s;x<cx+16*s;x+=4){
+    for(let k=0;k<6;k++){
+      const t=words[(n+k*3)%words.length],w=g.measureText(t).width,m=x+w/2;
+      if(inside(x,y)&&inside(x+w,y)&&free(m,y,w)){fill.push(add(m,y,w,t));break}
+    }
+  }
+  const depth=o=>Math.min(...poly.map(([x,y])=>Math.hypot(x-o.x,y-o.y)));
+  fill.forEach(o=>o.deep=depth(o));fill.sort((a,b)=>a.deep-b.deep);
+  edge.forEach((o,i)=>o.at=i*2400/edge.length);
+  fill.forEach((o,i)=>o.at=2600+i*3000/fill.length);
+  items=edge.concat(fill);
+  items.forEach(o=>{o.sx=cx+(o.x-cx)*2.4+(Math.random()-.5)*80;o.sy=cy+(o.y-cy)*2.4+(Math.random()-.5)*80});
+}
+
+const dust=Array.from({length:26},()=>({x:Math.random(),y:Math.random(),v:.01+Math.random()*.03,r:8+Math.random()*12}));
+function frame(now){
+  requestAnimationFrame(frame);
+  g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);
+  g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle='#ff2d55';
+  dust.forEach(p=>{g.globalAlpha=.18;g.font=p.r+'px system-ui';g.fillText('♥',p.x*W,((p.y-(calm?0:now/1000*p.v))%1+1)%1*H)});
+  if(!start)return;
+  const t=calm?1e6:now-start,done=clamp((t-6300)/900);
+  const ph=now%1200/1200,bump=a=>Math.exp(-((ph-a)**2)/.004);
+  const beat=calm||!done?1:1+done*.045*(bump(.12)+.7*bump(.34));
+  const glow=g.createRadialGradient(cx,cy,0,cx,cy,18*s*beat);
+  glow.addColorStop(0,'rgba(255,45,85,'+(.28*done*beat)+')');glow.addColorStop(1,'rgba(255,45,85,0)');
+  g.globalAlpha=1;g.fillStyle=glow;g.fillRect(0,0,W,H);
+  g.font='600 '+fs+'px system-ui,sans-serif';
+  for(const o of items){
+    const q=clamp((t-o.at)/800);if(!q)continue;
+    const e=1-(1-q)**3,x=o.sx+(o.x-o.sx)*e,y=o.sy+(o.y-o.sy)*e,k=beat*(1+(1-e));
+    g.setTransform(d*k,0,0,d*k,d*(cx+(x-cx)*beat),d*(cy+(y-cy)*beat));
+    g.globalAlpha=q;g.fillStyle=o.white||q<.6?'#fff':'#ff2d55';g.fillText(o.t,0,0);
+  }
+  g.setTransform(d,0,0,d,0,0);g.globalAlpha=done;g.fillStyle='#fff';
+  g.font='italic 600 '+Math.min(36,W/11)+'px Georgia,serif';
+  g.fillText('Я тебя люблю ❤️',cx,Math.min(H-40,cy+15*s+48));
+}
+
+addEventListener('click',()=>{
+  if(!term.classList.contains('ready'))return;
+  term.style.opacity=0;term.style.pointerEvents='none';
+  build();start=performance.now()+500;
+});
+addEventListener('resize',build);
+build();requestAnimationFrame(frame);intro();
+</script>
+</body>
+</html>
